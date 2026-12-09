@@ -8,9 +8,6 @@ All functions are independent of plotting and fitting.
 """
 
 import numpy as np
-import logging
-
-logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------
@@ -76,35 +73,6 @@ def check_scattering_plane(Qin, Qout):
         )
 
 
-def check_point_near_zone(Qin,
-                          Qout,
-                          peak_position,
-                          sgl_width):
-    """
-    Ensures peak lies within the scattering plane.
-    """
-
-    n = np.cross(Qin, Qout)
-
-    n_hat = n / np.linalg.norm(n)
-
-    diff = peak_position - (Qin + Qout)
-
-    signed_distance = np.dot(diff, n_hat)
-
-    projected = peak_position - signed_distance * n_hat
-
-    distance = np.linalg.norm(peak_position - projected)
-
-    angle = np.degrees(np.arctan2(distance, np.linalg.norm(peak_position)))
-
-    logger.info("Peak angle from plane = %.4f deg", angle)
-
-    if angle > sgl_width / 2:
-
-        raise ValueError("Peak lies outside scattering zone.")
-
-
 # --------------------------------------------------------
 # Projection
 # --------------------------------------------------------
@@ -112,23 +80,18 @@ def check_point_near_zone(Qin,
 
 def peak_locations(Bragg_peak,
                    prop_vector,
-                   delta):
+                   delta_true):
     """
     Calculates the two satellite peak positions.
     """
 
     direction = prop_vector / np.linalg.norm(prop_vector)
 
-    shift = delta * direction
+    shift = delta_true * direction
 
     peak1 = Bragg_peak + shift
     peak2 = Bragg_peak - shift
-
-    logger.info(
-        "Satellite positions:\n%s\n%s",
-        peak1,
-        peak2
-    )
+                       
 
     return peak1, peak2
 
@@ -158,18 +121,18 @@ def projected_peaks(params):
     peak1, peak2 = peak_locations(
         Bragg_peak_effective,
         params.prop_vector,
-        params.delta
+        params.delta_true
     )
 
-    if params.Sub_peak is not None:
-        Sub_peak_effective = (
-            params.Sub_peak
+    if params.sub_peak is not None:
+        sub_peak_effective = (
+            params.sub_peak
             + params.shift_x_sub * u
             + params.shift_y_sub * v
         )
 
-    if params.Sub_peak is not None:
-        return peak1, peak2, Sub_peak_effective
+    if params.sub_peak is not None:
+        return peak1, peak2, sub_peak_effective
     else:
         return peak1, peak2
 
@@ -185,7 +148,7 @@ def splitting_is_resolvable(params, pixel_threshold=1e-6):
     """
     
     # Get the peak positions in 3D reciprocal space
-    if params.Sub_peak is None:
+    if params.sub_peak is None:
         peak1, peak2 = projected_peaks(params)
         substrate = None
     else:
@@ -205,9 +168,5 @@ def splitting_is_resolvable(params, pixel_threshold=1e-6):
     
     visible = projected_separation > pixel_threshold
     
-    logger.info(
-        f"Projected separation: {projected_separation:.6f} | "
-        f"Visible: {visible} (threshold: {pixel_threshold})"
-    )
     
     return visible
