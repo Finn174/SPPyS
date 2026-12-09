@@ -121,7 +121,7 @@ def plot_simulation(
         npoints=npoints,
     )
 
-    image = simulate_image(
+    image, angles = simulate_image(
         xs,
         ys,
         params,
@@ -131,7 +131,7 @@ def plot_simulation(
         figsize=(8, 6)
     )
 
-    if params.Sub_peak is None:
+    if params.sub_peak is None:
 
         plot_max = (
             params.background
