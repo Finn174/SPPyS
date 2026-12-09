@@ -70,7 +70,7 @@ def residuals(
 ):
     params.from_vector(current_values, fit_parameters)
     
-    simulated = simulate_image(xs, ys, params)
+    simulated, angles = simulate_image(xs, ys, params)
     
     if mask is not None:
         difference = simulated[mask] - experimental[mask]
