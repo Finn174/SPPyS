@@ -36,7 +36,7 @@ def load_parameters(filename):
 
     with open(filename, "r") as f:
         p = json.load(f)
-    
+
     # Convert lists to numpy arrays
     Qin = np.array(p["Qin"], dtype=float)
     Qout = np.array(p["Qout"], dtype=float)
@@ -44,19 +44,19 @@ def load_parameters(filename):
     prop_vector = np.array(p["prop_vector"], dtype=float)
 
     # Optional substrate
-    Sub_peak = p.get("Sub_peak")
+    sub_peak = p.get("sub_peak")
 
-    if Sub_peak is not None:
-        Sub_peak = np.array(Sub_peak, dtype=float)
+    if sub_peak is not None:
+        sub_peak = np.array(sub_peak, dtype=float)
 
     # Allow either delta or Lambda + a
-    delta = p.get("delta")
-    if delta is None:
+    delta_true = p.get("delta_true")
+    if delta_true is None:
         Lambda = p.get("Lambda")
         a = p.get("a")
         if Lambda is None or a is None:
-            raise ValueError("Provide delta OR (Lambda and a).")
-        delta = a / Lambda
+            raise ValueError("Provide delta_true OR (Lambda and a).")
+        delta_true = a / Lambda
 
     params = SimulationParameters(
 
@@ -66,8 +66,8 @@ def load_parameters(filename):
         Bragg_peak=Bragg_peak,
         prop_vector=prop_vector,
 
-        delta=delta,
-        delta_bounds = p.get("delta_bounds", [None, None]),
+        delta_true=delta_true,
+        delta_true_bounds = p.get("delta_true_bounds", [None, None]),
 
         background=p["background"],
         background_bounds = p.get("background_bounds", [None, None]),
@@ -90,10 +90,10 @@ def load_parameters(filename):
         substrate_short=p.get("FWHM_s_short", 0.01),
         substrate_short_bounds = p.get("substrate_short_bounds", [None, None]),
 
-        sgl_width=p["sgl_width"],
-
+        # In_Range=p.get("In_Range", (0.48, 0.52)),
         In_Range=p.get("In_Range", None),
 
+        # Out_Range=p.get("Out_Range", (0.48, 0.52)),
         Out_Range=p.get("Out_Range", None),
 
         shift_x=p.get("shift_x", 0),
@@ -102,8 +102,11 @@ def load_parameters(filename):
         shift_y=p.get("shift_y", 0),
         shift_y_bounds = p.get("shift_y_bounds", [None, None]),
 
-        shift_angle=p.get("shift_angle", 0),
-        shift_angle_bounds = p.get("shift_angle_bounds", [None, None]),
+        shift_angle_1=p.get("shift_angle_1", 0),
+        shift_angle_1_bounds = p.get("shift_angle_1_bounds", [None, None]),
+
+        shift_angle_2=p.get("shift_angle_2", 0),
+        shift_angle_2_bounds = p.get("shift_angle_2_bounds", [None, None]),
 
         shift_x_sub=p.get("shift_x_sub", 0),
         shift_x_sub_bounds = p.get("shift_x_sub_bounds", [None, None]),
@@ -114,7 +117,7 @@ def load_parameters(filename):
         shift_angle_sub=p.get("shift_angle_sub", 0),
         shift_angle_sub_bounds = p.get("shift_angle_sub_bounds", [None, None]),
 
-        Sub_peak=Sub_peak,
+        sub_peak=sub_peak,
 
         axis_compress=p.get("axis_compress", 1),
 
@@ -130,17 +133,10 @@ def load_parameters(filename):
 # Save parameters
 # --------------------------------------------------------
 
-def save_parameters(filename, params):
+def save_parameters(filename, params, Bragg_peak_fit, sub_peak_fit, fitted_angles):
     """
     Saves a SimulationParameters object to JSON.
     """
-
-    Bragg_peak_fit = params.Bragg_peak + params.Qin * params.shift_x + params.Qout * params.shift_y
-
-    if params.Sub_peak is not None:
-        Sub_peak_fit = params.Sub_peak + params.Qin * params.shift_x_sub + params.Qout * params.shift_y_sub
-    else:
-        Sub_peak_fit = None
 
     output = {
 
@@ -152,7 +148,7 @@ def save_parameters(filename, params):
 
         "prop_vector": params.prop_vector.tolist(),
 
-        "delta": params.delta,
+        "delta_true": params.delta_true,
 
         "background": params.background,
 
@@ -168,25 +164,17 @@ def save_parameters(filename, params):
 
         "FWHM_s_short": params.substrate_short,
 
-        "sgl_width": params.sgl_width,
-
         "In_Range": list(params.In_Range),
 
         "Out_Range": list(params.Out_Range),
 
-        "shift_x": params.shift_x,
+        "angle_1": fitted_angles[0],
 
-        "shift_y": params.shift_y,
+        "angle_2": fitted_angles[1],
 
-        "shift_angle": params.shift_angle,
-        
-        "Sub_peak": Sub_peak_fit.tolist() if Sub_peak_fit is not None else None,
+        "sub_peak": sub_peak_fit.tolist() if sub_peak_fit is not None else None,
 
-        "shift_x_sub": params.shift_x_sub if Sub_peak_fit is not None else None,
-
-        "shift_y_sub": params.shift_y_sub if Sub_peak_fit is not None else None,
-
-        "shift_angle_sub": params.shift_angle_sub if Sub_peak_fit is not None else None,
+        "angle_sub": fitted_angles[2] if sub_peak_fit is not None else None,
 
         "axis_compress": params.axis_compress,
 
