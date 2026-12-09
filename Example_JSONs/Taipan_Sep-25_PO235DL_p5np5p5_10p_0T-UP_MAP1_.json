@@ -16,9 +16,7 @@
     "film_long_bounds": [0.001,0.02],
     "FWHM_film_short": 0.002,
     "film_short_bounds": [0.001,0.015],
-    "sgl_width": 2,
     "FWHM_s_long": null,
     "FWHM_s_short": null,
-    "x_tick_names": null,
-    "Sub_peak": null
+    "sub_peak": null
 }
