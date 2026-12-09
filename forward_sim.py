@@ -64,7 +64,7 @@ def forward_sim():
     # Simulate RSM on grid
     # ----------------------------------------------------
 
-    image = simulate_image(
+    image, angles = simulate_image(
         xs,
         ys,
         params,
