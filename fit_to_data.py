@@ -64,7 +64,7 @@ def run_fit(
     # Experimental coordinates define the fitting grid.
     # The simulation is evaluated directly on these points.
 
-    initial_image = simulate_image(
+    initial_image, initial_angles = simulate_image(
         xs,
         ys,
         params,
@@ -87,7 +87,7 @@ def run_fit(
     # Generate fitted simulation
     # --------------------------------------------------
 
-    fitted_image = simulate_image(
+    fitted_image, fitted_angles = simulate_image(
         xs,
         ys,
         params,
@@ -126,19 +126,19 @@ def run_fit(
         red_chi2,
     )
 
-    return result, params
+    return result, params, fitted_angles
 
 
-def get_parameter_errors(result, fit_parameters, n_data_points=None):
+def get_parameter_errors(result, fit_parameters, params, fitted_angles, n_data_points=None):
     """
     Extracts parameter errors from least_squares result.
     """
     
-    # Try to use result.cov_x if available
+    # Tries to use result.cov_x if available
     if hasattr(result, 'cov_x') and result.cov_x is not None:
         cov_matrix = result.cov_x
     else:
-        # Manual computation as fallback
+        # Manual computation as a fallback
         residuals = result.fun
         jacobian = result.jac
         n_params = len(fit_parameters)
@@ -154,24 +154,101 @@ def get_parameter_errors(result, fit_parameters, n_data_points=None):
         except np.linalg.LinAlgError:
             print("Warning: Singular Jacobian, using pseudo-inverse")
             cov_matrix = residual_variance * np.linalg.pinv(jacobian.T @ jacobian)
-    
+
     std_errors = np.sqrt(np.diag(cov_matrix))
 
-    # Print results
-    print("\n" + "=" * 70)
-    print("PARAMETER ERRORS")
-    print("=" * 70)
+    Bragg_peak_fit = params.Bragg_peak + params.Qin * params.shift_x + params.Qout * params.shift_y
     
-    for i, param_name in enumerate(fit_parameters):
-        param_value = result.x[i]
-        std_error = std_errors[i]
-        relative_error = std_error / abs(param_value) * 100 if param_value != 0 else np.inf
-        
-        print(f"{param_name:15s} = {param_value:.8f} ± {std_error:.8f}  ({relative_error:.2f}%)")
-    
-    print("=" * 70)
+    if params.sub_peak is not None:
+        sub_peak_fit = params.sub_peak + params.Qin * params.shift_x_sub + params.Qout * params.shift_y_sub
+    else:
+        sub_peak_fit = None
 
-    return cov_matrix, std_errors
+    # Printing fitted parameters with errors
+    print("\n" + "=" * 100)
+    print("FITTED PARAMETERS WITH ERRORS")
+    print("=" * 100)
+
+    for i, param_name in enumerate(fit_parameters):
+        if param_name == "shift_x" or param_name == "shift_y":
+            if param_name == "shift_x":
+                shift_x_index = i
+            elif param_name == "shift_y":
+                shift_y_index = i
+
+        elif param_name == "shift_angle_1":
+            param_name = "angle_1"
+            param_value = fitted_angles[0]
+            std_error = std_errors[i]
+            relative_error = std_error / abs(param_value) * 100 if param_value != 0 else np.inf
+            print(f"{param_name:15s} = {param_value:.8f} ± {std_error:.8f}  ({relative_error:.2f}%)")
+        
+        elif param_name == "shift_angle_2":
+            param_name = "angle_2"
+            param_value = fitted_angles[1]
+            std_error = std_errors[i]
+            relative_error = std_error / abs(param_value) * 100 if param_value != 0 else np.inf
+            print(f"{param_name:15s} = {param_value:.8f} ± {std_error:.8f}  ({relative_error:.2f}%)")
+
+        elif param_name == "shift_x_sub" or param_name == "shift_y_sub":
+            if param_name == "shift_x_sub":
+                shift_x_sub_index = i
+            elif param_name == "shift_y_sub":
+                shift_y_sub_index = i
+        
+        elif param_name == "shift_angle_sub":
+            param_name = "angle_sub"
+            param_value = fitted_angles[2]
+            std_error = std_errors[i]
+            relative_error = std_error / abs(param_value) * 100 if param_value != 0 else np.inf
+            print(f"{param_name:15s} = {param_value:.8f} ± {std_error:.8f}  ({relative_error:.2f}%)")
+        
+        else:
+            param_value = result.x[i]
+            std_error = std_errors[i]
+            relative_error = std_error / abs(param_value) * 100 if param_value != 0 else np.inf
+            print(f"{param_name:15s} = {param_value:.8f} ± {std_error:.8f}  ({relative_error:.2f}%)")
+    
+    Bragg_name = "Bragg_peak"
+    Bragg_value = Bragg_peak_fit
+
+    if 'shift_x' in fit_parameters and 'shift_y' in fit_parameters:
+        Bragg_shift_cov = cov_matrix[np.ix_([shift_x_index, shift_y_index], [shift_x_index, shift_y_index])]
+        plane_vectors = np.column_stack((params.Qin, params.Qout))
+        position_cov = plane_vectors @ Bragg_shift_cov @ plane_vectors.T
+        Bragg_std_error = np.sqrt(np.diag(position_cov))
+
+    elif 'shift_x' in fit_parameters and 'shift_y' not in fit_parameters:
+        Bragg_std_error = std_errors[shift_x_index] * np.abs(params.Qin)
+
+    elif 'shift_y' in fit_parameters and 'shift_x' not in fit_parameters:
+        Bragg_std_error = std_errors[shift_y_index] * np.abs(params.Qout)
+
+    Bragg_components = ", ".join(f"{value:.8f} ± {std_error:.8f}" for value, std_error in zip(Bragg_value, Bragg_std_error))
+    print(f"{Bragg_name:15s} = [{Bragg_components}]")
+
+    if sub_peak_fit is not None:
+        sub_name = "sub_peak"
+        sub_value = sub_peak_fit
+        
+        if 'shift_x_sub' in fit_parameters and 'shift_y_sub' in fit_parameters:
+            sub_shift_cov = cov_matrix[np.ix_([shift_x_sub_index, shift_y_sub_index], [shift_x_sub_index, shift_y_sub_index])]
+            plane_vectors = np.column_stack((params.Qin, params.Qout))
+            position_cov = plane_vectors @ sub_shift_cov @ plane_vectors.T
+            sub_std_error = np.sqrt(np.diag(position_cov))
+
+        elif 'shift_x_sub' in fit_parameters and 'shift_y_sub' not in fit_parameters:
+            sub_std_error = std_errors[shift_x_sub_index] * np.abs(params.Qin)
+
+        elif 'shift_y_sub' in fit_parameters and 'shift_x_sub' not in fit_parameters:
+            sub_std_error = std_errors[shift_y_sub_index] * np.abs(params.Qout)
+
+        sub_components = ", ".join(f"{value:.8f} ± {std_error:.8f}" for value, std_error in zip(sub_value, sub_std_error))
+        print(f"{sub_name:15s} = [{sub_components}]")
+    
+    print("=" * 100)
+
+    return cov_matrix, std_errors, Bragg_peak_fit, sub_peak_fit
 
 
 
@@ -199,7 +276,7 @@ def fit_to_data():
 
     fit_parameters = [
 
-        "delta",
+        "delta_true",
 
         "film_intensity",
 
@@ -215,7 +292,9 @@ def fit_to_data():
 
         "shift_y",
 
-        "shift_angle",
+        "shift_angle_1",
+
+        "shift_angle_2",
 
         "substrate_long",
 
@@ -235,15 +314,15 @@ def fit_to_data():
 
     if not splitting_is_resolvable(params):
         print("Delta splitting not resolvable in projection, removing from fit")
-        fit_parameters = [p for p in fit_parameters if p != 'delta']
+        fit_parameters = [p for p in fit_parameters if p != 'delta_true']
 
-    if params.Sub_peak is None:
+    if params.sub_peak is None:
         print("No substrate peak provided, removing substrate parameters from fit")
         fit_parameters = [p for p in fit_parameters if not p.startswith('sub') and not p.startswith('shift_x_sub') and not p.startswith('shift_y_sub') and not p.startswith('shift_angle_sub')]
 
     bounds = {
 
-        "delta": params.delta_bounds,
+        "delta_true": params.delta_true_bounds,
 
         "film_intensity": params.film_intensity_bounds,
 
@@ -259,7 +338,9 @@ def fit_to_data():
 
         "shift_y": params.shift_y_bounds,
 
-        "shift_angle": params.shift_angle_bounds,
+        "shift_angle_1": params.shift_angle_1_bounds,
+
+        "shift_angle_2": params.shift_angle_2_bounds,
 
         "substrate_long": params.substrate_long_bounds,
 
@@ -273,16 +354,18 @@ def fit_to_data():
 
     }
 
-    result, fitted_parameters = run_fit(
+    result, fitted_parameters, fitted_angles = run_fit(
         params,
         data_file,
         fit_parameters,
         bounds=bounds,
     )
 
-    cov_matrix, std_errors = get_parameter_errors(
+    cov_matrix, std_errors, Bragg_peak_fit, sub_peak_fit = get_parameter_errors(
         result, 
-        fit_parameters
+        fit_parameters,
+        params,
+        fitted_angles
     )
 
     filename = os.path.basename(parameter_file)
@@ -291,8 +374,10 @@ def fit_to_data():
     save_parameters(
         output_file,
         fitted_parameters,
+        Bragg_peak_fit,
+        sub_peak_fit,
+        fitted_angles
     )
-
 
 
 if __name__ == "__main__":
