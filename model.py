@@ -86,13 +86,15 @@ def simulate_image(xs, ys, params):
     -------
     image : ndarray
         Simulated intensity map.
+    angles : list
+        List of angles (in radians) for each peak in the simulation.
     """
 
     # -----------------------------------------------------
     # Project satellite peaks
     # -----------------------------------------------------
 
-    if params.Sub_peak is None:
+    if params.sub_peak is None:
 
         peak1, peak2 = projected_peaks(params)
 
@@ -127,11 +129,20 @@ def simulate_image(xs, ys, params):
     Y1 /= Qout_length
     Y2 /= Qout_length
 
-    theta1 = np.arctan2(Y1, X1)
-    theta2 = np.arctan2(Y2, X2)
+    if params.angle_1 is not None:
+        theta1 = params.angle_1
+    else:
+        theta1 = np.arctan2(Y1, X1)
 
-    theta1 += params.shift_angle
-    theta2 += params.shift_angle
+    if params.angle_2 is not None:
+        theta2 = params.angle_2
+    else:
+        theta2 = np.arctan2(Y2, X2)
+
+    theta1 += params.shift_angle_1
+    theta2 += params.shift_angle_2
+
+    angles = [theta1, theta2]
 
     # -----------------------------------------------------
     # Background
@@ -180,9 +191,14 @@ def simulate_image(xs, ys, params):
         XS /= Qin_length
         YS /= Qout_length
 
-        thetaS = np.arctan2(YS, XS)
+        if params.angle_sub is not None:
+            thetaS = params.angle_sub
+        else:
+            thetaS = np.arctan2(YS, XS)
 
         thetaS += params.shift_angle_sub
+
+        angles.append(thetaS)
 
         image += rotated_gaussian(
             xs,
@@ -195,7 +211,7 @@ def simulate_image(xs, ys, params):
             params.sub_intensity,
         )
 
-    return image
+    return image, angles
 
 
 def generate_grid(params, npoints=100):
@@ -208,7 +224,7 @@ def generate_grid(params, npoints=100):
     """
 
     if params.In_Range is None or params.Out_Range is None:
-        if params.Sub_peak is None:
+        if params.sub_peak is None:
             
             peak1, peak2 = projected_peaks(params)
             
@@ -218,7 +234,6 @@ def generate_grid(params, npoints=100):
             
             peak1, peak2, substrate = projected_peaks(params)
 
-        
         _, u, v = plane_basis(
             params.Qin,
             params.Qout,
@@ -239,7 +254,7 @@ def generate_grid(params, npoints=100):
         params.update(In_Range=(min(X1, X2) - 0.02, max(X1, X2) + 0.02))
         params.update(Out_Range=(min(Y1, Y2) - 0.02, max(Y1, Y2) + 0.02))
 
-    
+
     xs, ys = np.meshgrid(
         np.linspace(
             params.In_Range[0],
