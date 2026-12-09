@@ -21,7 +21,7 @@ class SimulationParameters:
     prop_vector: np.ndarray
 
     # Splitting
-    delta: float
+    delta_true: float
 
     # Intensities
     background: float
@@ -36,9 +36,10 @@ class SimulationParameters:
     substrate_long: float = 0.03
     substrate_short: float = 0.01
 
-    # Peak rotation angle (in radians)
-    shift_angle: float = 0.0
-    shift_angle_sub: float = 0.0
+    # Peak rotation angle in the detector plane (in radians)
+    angle_1: float = None
+    angle_2: float = None
+    angle_sub: float = None
 
     # Peak shifts in the detector plane (in reciprocal space units)
     shift_x: float = 0.0
@@ -46,15 +47,17 @@ class SimulationParameters:
     shift_x_sub: float = 0.0
     shift_y_sub: float = 0.0
 
-    # Instrument
-    sgl_width: float = 2.0
+    # Peak rotation angle shifts in the detection plane (in radians)
+    shift_angle_1: float = 0.0
+    shift_angle_2: float = 0.0
+    shift_angle_sub: float = 0.0
 
     # Plot ranges
     In_Range: Optional[list] = None
     Out_Range: Optional[list] = None
 
     # Optional substrate peak
-    Sub_peak: Optional[np.ndarray] = None
+    sub_peak: Optional[np.ndarray] = None
 
     # Optional color scale limits for plotting
     axis_compress: Optional[float] = 1
@@ -64,7 +67,7 @@ class SimulationParameters:
     ylabel: Optional[str] = None
 
     # Optional bounds for fitting
-    delta_bounds: Optional[list] = None
+    delta_true_bounds: Optional[list] = None
     background_bounds: Optional[list] = None
     film_intensity_bounds: Optional[list] = None
     sub_intensity_bounds: Optional[list] = None
@@ -72,7 +75,8 @@ class SimulationParameters:
     film_short_bounds: Optional[list] = None
     substrate_long_bounds: Optional[list] = None
     substrate_short_bounds: Optional[list] = None
-    shift_angle_bounds: Optional[list] = None
+    shift_angle_1_bounds: Optional[list] = None
+    shift_angle_2_bounds: Optional[list] = None
     shift_angle_sub_bounds: Optional[list] = None
     shift_x_bounds: Optional[list] = None
     shift_y_bounds: Optional[list] = None
@@ -87,7 +91,7 @@ class SimulationParameters:
         Example
         -------
         params.update(
-            delta=0.045,
+            delta_true=0.045,
             film_intensity=500
         )
         """
@@ -108,7 +112,7 @@ class SimulationParameters:
         Example
         -------
         params.as_vector([
-            "delta",
+            "delta_true",
             "film_intensity",
             "background"
         ])
@@ -131,7 +135,7 @@ class SimulationParameters:
         params.from_vector(
             result.x,
             [
-                "delta",
+                "delta_true",
                 "film_intensity",
                 "background"
             ]
